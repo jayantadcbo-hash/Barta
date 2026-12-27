@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Barta</string>
+    <string name="tagline">Private, encrypted messaging.</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_updates">Status</string>
+    <string name="nav_calls">Calls</string>
+    <string name="nav_settings">Settings</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="e2ee_badge">End-to-end encrypted</string>
+    <string name="e2ee_notice">Messages and calls are secured with ECDH P-256 + AES-256-GCM. Only you and the recipient can read them.</string>
+    <string name="search_chats_hint">Search chats or contacts…</string>
+    <string name="new_chat">New chat</string>
+    <string name="linked_devices">Linked devices</string>
+    <string name="notification_channel_messages">Messages</string>
+    <string name="notification_channel_calls">Voice Calls</string>
+    <string name="empty_chats_title">Start a private conversation</string>
+    <string name="empty_chats_subtitle">Save your own encrypted note or add a friend by their phone number or Barta ID.</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Barta",
+  "description": "End-to-end encrypted messaging app with real-time chat, voice call signaling, 24-hour status updates, phone handle discovery, linked devices, and message notifications powered by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

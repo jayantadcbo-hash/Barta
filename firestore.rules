@@ -1,0 +1,485 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedStringList(list, maxLen) {
+      return list is list &&
+             list.size() <= maxLen &&
+             (list.size() == 0 || list[0] is string);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('about' in data) || (data.about is string && data.about.size() <= 140)) &&
+             (!('avatarColorHex' in data) || (data.avatarColorHex is string && data.avatarColorHex.size() <= 9)) &&
+             (!('publicKeyBase64' in data) || (data.publicKeyBase64 is string && data.publicKeyBase64.size() <= 1024)) &&
+             (!('safetyFingerprint' in data) || (data.safetyFingerprint is string && data.safetyFingerprint.size() <= 128)) &&
+             data.onlineStatus in ['ONLINE', 'OFFLINE'] &&
+             (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('maskedPhone' in data) || (data.maskedPhone is string && data.maskedPhone.size() <= 32)) &&
+             (!('about' in data) || (data.about is string && data.about.size() <= 140)) &&
+             (!('avatarColorHex' in data) || (data.avatarColorHex is string && data.avatarColorHex.size() <= 9)) &&
+             (!('publicKeyBase64' in data) || (data.publicKeyBase64 is string && data.publicKeyBase64.size() <= 1024)) &&
+             (!('safetyFingerprint' in data) || (data.safetyFingerprint is string && data.safetyFingerprint.size() <= 128)) &&
+             data.onlineStatus in ['ONLINE', 'OFFLINE'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPhoneIndex(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('maskedPhone' in data) || (data.maskedPhone is string && data.maskedPhone.size() <= 32)) &&
+             (!('about' in data) || (data.about is string && data.about.size() <= 140)) &&
+             (!('avatarColorHex' in data) || (data.avatarColorHex is string && data.avatarColorHex.size() <= 9)) &&
+             (!('publicKeyBase64' in data) || (data.publicKeyBase64 is string && data.publicKeyBase64.size() <= 1024)) &&
+             (!('safetyFingerprint' in data) || (data.safetyFingerprint is string && data.safetyFingerprint.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.contactUid is string && data.contactUid.size() >= 1 && data.contactUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('maskedPhone' in data) || (data.maskedPhone is string && data.maskedPhone.size() <= 32)) &&
+             (!('about' in data) || (data.about is string && data.about.size() <= 140)) &&
+             (!('avatarColorHex' in data) || (data.avatarColorHex is string && data.avatarColorHex.size() <= 9)) &&
+             (!('publicKeyBase64' in data) || (data.publicKeyBase64 is string && data.publicKeyBase64.size() <= 1024)) &&
+             (!('safetyFingerprint' in data) || (data.safetyFingerprint is string && data.safetyFingerprint.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChat(data) {
+      return isBoundedStringList(data.participantUids, 10) &&
+             data.participantUids.size() >= 1 &&
+             data.groupChat is bool &&
+             data.selfChat is bool &&
+             data.title is string && data.title.size() <= 80 &&
+             (!('peerUid' in data) || (data.peerUid is string && data.peerUid.size() <= 128)) &&
+             (!('peerName' in data) || (data.peerName is string && data.peerName.size() <= 60)) &&
+             (!('avatarColorHex' in data) || (data.avatarColorHex is string && data.avatarColorHex.size() <= 9)) &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.lastSenderName is string && data.lastSenderName.size() <= 60 &&
+             (!('lastMessageCiphertext' in data) || (data.lastMessageCiphertext is string && data.lastMessageCiphertext.size() <= 1024)) &&
+             (!('lastMessageIv' in data) || (data.lastMessageIv is string && data.lastMessageIv.size() <= 64)) &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200 &&
+             data.lastMessageType in ['TEXT', 'VOICE', 'IMAGE_REF', 'CALL_EVENT', 'SYSTEM'] &&
+             data.unreadCount is int && data.unreadCount >= 0 && data.unreadCount <= 9999 &&
+             (!('mutedByUids' in data) || isBoundedStringList(data.mutedByUids, 10)) &&
+             (!('pinnedByUids' in data) || isBoundedStringList(data.pinnedByUids, 10)) &&
+             data.encryptionEnabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return isBoundedStringList(data.participantUids, 10) &&
+             data.participantUids.size() >= 1 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 200000 &&
+             data.iv is string && data.iv.size() >= 1 && data.iv.size() <= 64 &&
+             data.messageType in ['TEXT', 'VOICE', 'IMAGE_REF', 'CALL_EVENT', 'SYSTEM'] &&
+             (!('durationSec' in data) || (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 3600)) &&
+             isBoundedStringList(data.readByUids, 10) &&
+             data.encrypted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStatus(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.avatarColorHex is string && data.avatarColorHex.size() >= 4 && data.avatarColorHex.size() <= 9 &&
+             data.caption is string && data.caption.size() <= 280 &&
+             data.bgColorHex is string && data.bgColorHex.size() >= 4 && data.bgColorHex.size() <= 9 &&
+             (!('mediaLabel' in data) || (data.mediaLabel is string && data.mediaLabel.size() <= 80)) &&
+             (!('imageDataBase64' in data) || (data.imageDataBase64 is string && data.imageDataBase64.size() <= 200000)) &&
+             isBoundedStringList(data.viewerUids, 50) &&
+             data.viewerUids.size() >= 1 &&
+             isBoundedStringList(data.seenByUids, 50) &&
+             data.expiresAtEpochMs is int && data.expiresAtEpochMs > 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCall(data) {
+      return data.callerId is string && data.callerId.size() >= 1 && data.callerId.size() <= 128 &&
+             data.callerName is string && data.callerName.size() >= 1 && data.callerName.size() <= 60 &&
+             data.calleeId is string && data.calleeId.size() >= 1 && data.calleeId.size() <= 128 &&
+             data.calleeName is string && data.calleeName.size() >= 1 && data.calleeName.size() <= 60 &&
+             isBoundedStringList(data.participantUids, 2) &&
+             data.participantUids.size() == 2 &&
+             data.callState in ['RINGING', 'CONNECTED', 'ENDED', 'DECLINED', 'MISSED'] &&
+             (!('mutedByCaller' in data) || data.mutedByCaller is bool) &&
+             (!('mutedByCallee' in data) || data.mutedByCallee is bool) &&
+             (!('speakerEnabled' in data) || data.speakerEnabled is bool) &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 36000 &&
+             data.encryptedCallCode is string && data.encryptedCallCode.size() <= 32 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLinkedDevice(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 60 &&
+             data.platform in ['ANDROID', 'WEB', 'DESKTOP', 'TABLET'] &&
+             (!('pairingCode' in data) || (data.pairingCode is string && data.pairingCode.size() <= 16)) &&
+             data.deviceStatus in ['ACTIVE', 'REVOKED'] &&
+             data.primaryDevice is bool &&
+             data.lastActiveLabel is string && data.lastActiveLabel.size() <= 40 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Private User Profile (PII isolated: owner-only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'onlineStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'phoneNumber', 'email', 'about',
+                         'avatarColorHex', 'publicKeyBase64', 'safetyFingerprint',
+                         'onlineStatus', 'notificationsEnabled', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'phoneNumber', 'email', 'about',
+                         'avatarColorHex', 'publicKeyBase64', 'safetyFingerprint',
+                         'onlineStatus', 'notificationsEnabled', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 1a. Saved Contacts (strictly owner-scoped)
+      match /contacts/{contactUid} {
+        allow get: if isOwner(userId) && isValidId(contactUid);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(contactUid) &&
+                         isValidContact(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().contactUid == contactUid &&
+                         incoming().keys().hasAll(['userId', 'contactUid', 'displayName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'contactUid', 'displayName', 'maskedPhone',
+                           'about', 'avatarColorHex', 'publicKeyBase64', 'safetyFingerprint',
+                           'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(contactUid) &&
+                         isValidContact(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().contactUid == existing().contactUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'maskedPhone', 'about', 'avatarColorHex',
+                           'publicKeyBase64', 'safetyFingerprint', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(contactUid);
+      }
+
+      // 1b. Linked Multi-Device Sessions (strictly owner-scoped)
+      match /linked_devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         isValidLinkedDevice(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'deviceName', 'platform', 'deviceStatus', 'primaryDevice', 'lastActiveLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'deviceName', 'platform', 'pairingCode',
+                           'deviceStatus', 'primaryDevice', 'lastActiveLabel',
+                           'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         isValidLinkedDevice(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'deviceName', 'deviceStatus', 'lastActiveLabel', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+    }
+
+    // 2. Public Split Directory (no email or raw phone; single-doc get by UID only, no scraping list)
+    match /directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'onlineStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'maskedPhone', 'about',
+                         'avatarColorHex', 'publicKeyBase64', 'safetyFingerprint',
+                         'onlineStatus', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'maskedPhone', 'about', 'avatarColorHex',
+                         'publicKeyBase64', 'safetyFingerprint', 'onlineStatus', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 3. Exact Phone-Hash Lookup Index (SHA-256 hex key; exact get only, list forbidden)
+    match /phone_index/{phoneHash} {
+      allow get: if isSignedIn() && isValidId(phoneHash);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(phoneHash) &&
+                       isValidPhoneIndex(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'maskedPhone', 'about',
+                         'avatarColorHex', 'publicKeyBase64', 'safetyFingerprint',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(phoneHash) &&
+                       isValidPhoneIndex(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'maskedPhone', 'about', 'avatarColorHex',
+                         'publicKeyBase64', 'safetyFingerprint', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(phoneHash) && existing().userId == request.auth.uid;
+    }
+
+    // 4. Chats & Denormalized Encrypted Messages
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       isValidChat(incoming()) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().keys().hasAll([
+                         'participantUids', 'groupChat', 'selfChat', 'title',
+                         'lastSenderId', 'lastSenderName', 'lastMessagePreview',
+                         'lastMessageType', 'unreadCount', 'encryptionEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'participantUids', 'groupChat', 'selfChat', 'title',
+                         'peerUid', 'peerName', 'avatarColorHex',
+                         'lastSenderId', 'lastSenderName', 'lastMessageCiphertext',
+                         'lastMessageIv', 'lastMessagePreview', 'lastMessageType',
+                         'unreadCount', 'mutedByUids', 'pinnedByUids',
+                         'encryptionEnabled', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       isValidChat(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'peerName', 'avatarColorHex',
+                         'lastSenderId', 'lastSenderName', 'lastMessageCiphertext',
+                         'lastMessageIv', 'lastMessagePreview', 'lastMessageType',
+                         'unreadCount', 'mutedByUids', 'pinnedByUids', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().participantUids;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) && request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'participantUids', 'senderId', 'senderName',
+                           'ciphertext', 'iv', 'messageType', 'readByUids',
+                           'encrypted', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'participantUids', 'senderId', 'senderName',
+                           'ciphertext', 'iv', 'messageType', 'durationSec',
+                           'readByUids', 'encrypted', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         request.auth.uid in existing().participantUids &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().participantUids == existing().participantUids &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (existing().senderId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['ciphertext', 'iv', 'readByUids', 'updatedAt'])) ||
+                           (request.auth.uid in existing().participantUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['readByUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(chatId) && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // 5. 24-Hour Status Updates (scoped to explicit viewerUids)
+    match /statuses/{statusId} {
+      allow get: if isSignedIn() && isValidId(statusId) && request.auth.uid in existing().viewerUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().viewerUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(statusId) &&
+                       isValidStatus(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       request.auth.uid in incoming().viewerUids &&
+                       incoming().keys().hasAll([
+                         'userId', 'authorName', 'avatarColorHex', 'caption',
+                         'bgColorHex', 'viewerUids', 'seenByUids',
+                         'expiresAtEpochMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'authorName', 'avatarColorHex', 'caption',
+                         'bgColorHex', 'mediaLabel', 'imageDataBase64', 'viewerUids', 'seenByUids',
+                         'expiresAtEpochMs', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(statusId) &&
+                       isValidStatus(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().userId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'bgColorHex', 'mediaLabel', 'imageDataBase64', 'viewerUids', 'seenByUids', 'updatedAt'])) ||
+                         (request.auth.uid in existing().viewerUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['seenByUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(statusId) && existing().userId == request.auth.uid;
+    }
+
+    // 6. Voice Call Signaling & History (with Terminal State Locking)
+    match /calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(callId) &&
+                       isValidCall(incoming()) &&
+                       incoming().callerId == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().keys().hasAll([
+                         'callerId', 'callerName', 'calleeId', 'calleeName',
+                         'participantUids', 'callState', 'durationSec',
+                         'encryptedCallCode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'callerId', 'callerName', 'calleeId', 'calleeName',
+                         'participantUids', 'callState', 'mutedByCaller',
+                         'mutedByCallee', 'speakerEnabled', 'durationSec',
+                         'encryptedCallCode', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(callId) &&
+                       isValidCall(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().callerId == existing().callerId &&
+                       incoming().calleeId == existing().calleeId &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       !(existing().callState in ['ENDED', 'DECLINED', 'MISSED']) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callState', 'mutedByCaller', 'mutedByCallee',
+                         'speakerEnabled', 'durationSec', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().participantUids;
+    }
+  }
+}

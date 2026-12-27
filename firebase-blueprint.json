@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII (email, phone number) and device E2EE public key metadata. Strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name (1..60 chars)." },
+        "phoneNumber": { "type": "string", "description": "Normalized phone number linked to profile (optional, 0..20 chars)." },
+        "email": { "type": "string", "description": "Private Google account email (optional, 0..120 chars)." },
+        "about": { "type": "string", "description": "Short bio/about line (0..140 chars)." },
+        "avatarColorHex": { "type": "string", "description": "Hex color for avatar badge." },
+        "publicKeyBase64": { "type": "string", "description": "ECDH P-256 X.509 public key in Base64." },
+        "safetyFingerprint": { "type": "string", "description": "SHA-256 safety number fingerprint." },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Split public non-PII discovery card with public E2EE key and masked phone handle. No email or raw phone exposed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "maskedPhone": { "type": "string" },
+        "about": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "publicKeyBase64": { "type": "string" },
+        "safetyFingerprint": { "type": "string" },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "PhoneIndex": {
+      "title": "PhoneIndex",
+      "description": "Exact-match SHA-256 hashed phone lookup document enabling contact discovery without scraping or exposing raw phone numbers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "maskedPhone": { "type": "string" },
+        "about": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "publicKeyBase64": { "type": "string" },
+        "safetyFingerprint": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Saved contact inside a user's private contact book.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "contactUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "maskedPhone": { "type": "string" },
+        "about": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "publicKeyBase64": { "type": "string" },
+        "safetyFingerprint": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "contactUid", "displayName", "createdAt", "updatedAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Conversation thread metadata between 1..10 participants (1:1, group, or encrypted Note to Self).",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "groupChat": { "type": "boolean" },
+        "selfChat": { "type": "boolean" },
+        "title": { "type": "string" },
+        "peerUid": { "type": "string" },
+        "peerName": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "lastSenderName": { "type": "string" },
+        "lastMessageCiphertext": { "type": "string" },
+        "lastMessageIv": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "lastMessageType": { "type": "string", "enum": ["TEXT", "VOICE", "IMAGE_REF", "CALL_EVENT", "SYSTEM"] },
+        "unreadCount": { "type": "integer" },
+        "mutedByUids": { "type": "array" },
+        "pinnedByUids": { "type": "array" },
+        "encryptionEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "groupChat", "selfChat", "title", "lastSenderId", "lastSenderName", "lastMessagePreview", "lastMessageType", "unreadCount", "encryptionEnabled", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "End-to-end encrypted message stored under a chat with denormalized participantUids for zero-get() rule checks.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "ciphertext": { "type": "string" },
+        "iv": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["TEXT", "VOICE", "IMAGE_REF", "CALL_EVENT", "SYSTEM"] },
+        "durationSec": { "type": "integer" },
+        "readByUids": { "type": "array" },
+        "encrypted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "senderId", "senderName", "ciphertext", "iv", "messageType", "readByUids", "encrypted", "createdAt", "updatedAt"]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "24-hour status story shared only with explicit viewerUids.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "caption": { "type": "string" },
+        "bgColorHex": { "type": "string" },
+        "mediaLabel": { "type": "string" },
+        "imageDataBase64": { "type": "string", "description": "Optional compressed JPEG Base64 string (<=200KB)." },
+        "viewerUids": { "type": "array" },
+        "seenByUids": { "type": "array" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "avatarColorHex", "caption", "bgColorHex", "viewerUids", "seenByUids", "expiresAtEpochMs", "createdAt", "updatedAt"]
+    },
+    "VoiceCall": {
+      "title": "VoiceCall",
+      "description": "Voice call signaling and call history record between caller and callee with terminal state locking.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string" },
+        "callerName": { "type": "string" },
+        "calleeId": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callState": { "type": "string", "enum": ["RINGING", "CONNECTED", "ENDED", "DECLINED", "MISSED"] },
+        "mutedByCaller": { "type": "boolean" },
+        "mutedByCallee": { "type": "boolean" },
+        "speakerEnabled": { "type": "boolean" },
+        "durationSec": { "type": "integer" },
+        "encryptedCallCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "callerName", "calleeId", "calleeName", "participantUids", "callState", "durationSec", "encryptedCallCode", "createdAt", "updatedAt"]
+    },
+    "LinkedDevice": {
+      "title": "LinkedDevice",
+      "description": "Authorized device session linked to the user's account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "platform": { "type": "string", "enum": ["ANDROID", "WEB", "DESKTOP", "TABLET"] },
+        "pairingCode": { "type": "string" },
+        "deviceStatus": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "primaryDevice": { "type": "boolean" },
+        "lastActiveLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceName", "platform", "deviceStatus", "primaryDevice", "lastActiveLabel", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profile."
+    },
+    "/users/{userId}/contacts/{contactUid}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Owner-only saved contacts."
+    },
+    "/users/{userId}/linked_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/LinkedDevice" },
+      "description": "Owner-only linked multi-device sessions."
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Split public non-PII profile card with E2EE public key."
+    },
+    "/phone_index/{phoneHash}": {
+      "schema": { "$ref": "#/entities/PhoneIndex" },
+      "description": "Exact-get SHA-256 phone number lookup index."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Participant-scoped conversations."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Participant-scoped end-to-end encrypted messages."
+    },
+    "/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusUpdate" },
+      "description": "24-hour viewer-scoped status updates."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/VoiceCall" },
+      "description": "Two-party voice call signaling and history."
+    }
+  }
+}
